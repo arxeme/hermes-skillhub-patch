@@ -10,11 +10,11 @@ fi
 
 HERMES_ROOT="${HERMES_ROOT:-}"
 HERMES_HOME="${HERMES_HOME:-${HOME}/.hermes}"
-SKILLHUB_URL_VALUE="${SKILLHUB_URL:-https://skillhub.ingarena.net}"
-SKILLHUB_TOKEN_VALUE="${SKILLHUB_TOKEN:-}"
-PATCH_REPO="${HERMES_SKILLHUB_PATCH_REPO:-arxeme/hermes-skillhub-patch}"
-PATCH_REF="${HERMES_SKILLHUB_PATCH_REF:-main}"
-PATCH_RAW_BASE="${HERMES_SKILLHUB_PATCH_RAW_BASE:-https://raw.githubusercontent.com/${PATCH_REPO}/${PATCH_REF}}"
+OASIS_URL_VALUE="${OASIS_URL:-https://ai.ingarena.net}"
+OASIS_TOKEN_VALUE="${OASIS_TOKEN:-}"
+PATCH_REPO="${HERMES_OASIS_PATCH_REPO:-arxeme/hermes-skillhub-patch}"
+PATCH_REF="${HERMES_OASIS_PATCH_REF:-main}"
+PATCH_RAW_BASE="${HERMES_OASIS_PATCH_RAW_BASE:-https://raw.githubusercontent.com/${PATCH_REPO}/${PATCH_REF}}"
 CHECK_ONLY=0
 PATCHER_PATH=""
 PATCHER_TMP=""
@@ -33,8 +33,8 @@ Usage: ./install.sh --hermes-root PATH [options]
 Options:
   --hermes-root PATH   Hermes checkout/install root containing tools/skills_hub_search.py
   --hermes-home PATH   Hermes runtime home (default: ~/.hermes)
-  --skillhub-url URL   SkillHub base URL (default: https://skillhub.ingarena.net)
-  --token TOKEN        SkillHub API token to store in <HERMES_HOME>/.env
+  --oasis-url URL      Garena Oasis base URL (default: https://ai.ingarena.net)
+  --token TOKEN        Garena Oasis API token to store in <HERMES_HOME>/.env
   --repo OWNER/REPO    Patch repo for remote self-install (default: arxeme/hermes-skillhub-patch)
   --ref REF            Patch repo ref (default: main)
   --check              Validate patch applicability without modifying Hermes code
@@ -54,14 +54,14 @@ while [[ $# -gt 0 ]]; do
             HERMES_HOME="$2"
             shift 2
             ;;
-        --skillhub-url)
-            [[ $# -ge 2 ]] || { echo "--skillhub-url requires a URL" >&2; exit 1; }
-            SKILLHUB_URL_VALUE="$2"
+        --oasis-url)
+            [[ $# -ge 2 ]] || { echo "--oasis-url requires a URL" >&2; exit 1; }
+            OASIS_URL_VALUE="$2"
             shift 2
             ;;
         --token)
             [[ $# -ge 2 ]] || { echo "--token requires a token" >&2; exit 1; }
-            SKILLHUB_TOKEN_VALUE="$2"
+            OASIS_TOKEN_VALUE="$2"
             shift 2
             ;;
         --repo)
@@ -162,7 +162,7 @@ resolve_patcher() {
         exit 1
     fi
 
-    PATCHER_TMP="$(mktemp "${TMPDIR:-/tmp}/hermes-skillhub-patcher.XXXXXX.py")"
+    PATCHER_TMP="$(mktemp "${TMPDIR:-/tmp}/hermes-oasis-patcher.XXXXXX.py")"
     if ! curl -fsSL "${PATCH_RAW_BASE}/scripts/apply_patch.py" -o "$PATCHER_TMP"; then
         echo "Failed to download ${PATCH_RAW_BASE}/scripts/apply_patch.py" >&2
         exit 1
@@ -182,14 +182,14 @@ resolve_patcher
 
 if [[ "$CHECK_ONLY" -eq 0 ]]; then
     HERMES_ENV_FILE="${HERMES_HOME}/.env"
-    upsert_env_value "$HERMES_ENV_FILE" "SKILLHUB_URL" "$SKILLHUB_URL_VALUE"
-    upsert_env_value "$HERMES_ENV_FILE" "SKILLHUB_TOKEN" "$SKILLHUB_TOKEN_VALUE"
+    upsert_env_value "$HERMES_ENV_FILE" "OASIS_URL" "$OASIS_URL_VALUE"
+    upsert_env_value "$HERMES_ENV_FILE" "OASIS_TOKEN" "$OASIS_TOKEN_VALUE"
 
     echo "Updated ${HERMES_ENV_FILE}:"
-    echo "  SKILLHUB_URL=${SKILLHUB_URL_VALUE}"
-    if [[ -n "$SKILLHUB_TOKEN_VALUE" ]]; then
-        echo "  SKILLHUB_TOKEN=<set>"
+    echo "  OASIS_URL=${OASIS_URL_VALUE}"
+    if [[ -n "$OASIS_TOKEN_VALUE" ]]; then
+        echo "  OASIS_TOKEN=<set>"
     else
-        echo "  SKILLHUB_TOKEN=<unchanged or empty>"
+        echo "  OASIS_TOKEN=<unchanged or empty>"
     fi
 fi

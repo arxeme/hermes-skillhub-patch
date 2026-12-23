@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Apply the Garena SkillHub source patch to a Hermes checkout."""
+"""Apply the Garena Oasis source patch to a Hermes checkout."""
 
 from __future__ import annotations
 
 import argparse
 import ast
+import re
 import sys
 from pathlib import Path
 
@@ -13,13 +14,15 @@ MODULE_REL = Path("tools") / "skills_hub_garena.py"
 ROUTER_REL = Path("tools") / "skills_hub_search.py"
 
 IMPORT_ANCHOR = "from tools.skills_hub_clawhub import ClawHubSource\n"
-IMPORT_LINE = "from tools.skills_hub_garena import GarenaSkillHubSource\n"
+IMPORT_LINE = "from tools.skills_hub_garena import GarenaOasisSource\n"
+IMPORT_PATTERN = re.compile(r"^from tools\.skills_hub_garena import .*\n", re.MULTILINE)
 
-MODULE = r'''"""Skills Hub Garena SkillHub adapter (ClawHub public v1 API contract). Installed by hermes-skillhub-patch."""
+MODULE = r'''"""Skills Hub Garena Oasis adapter (ClawHub public v1 API contract). Installed by hermes-skillhub-patch."""
 
 import json
 import logging
 import os
+import sys
 import time
 from typing import Any, Dict, List, Optional
 
@@ -29,38 +32,54 @@ from tools.skills_hub_models import SkillBundle, SkillMeta, SkillSource, _valida
 
 logger = logging.getLogger("tools.skills_hub")
 
-DEFAULT_GARENA_SKILLHUB_URL = "https://skillhub.ingarena.net"
+DEFAULT_GARENA_OASIS_URL = "https://ai.ingarena.net"
+INVALID_TOKEN_MESSAGE = (
+    "Garena Oasis refused your owner's token, so a search can miss skills and an install can fail. "
+    "Ask your owner to refresh it in Settings > Connections in Voyager."
+)
 
 
-def _garena_skillhub_root_url() -> str:
-    raw = os.environ.get("SKILLHUB_URL") or DEFAULT_GARENA_SKILLHUB_URL
-    base = raw.strip().rstrip("/") or DEFAULT_GARENA_SKILLHUB_URL
+def _garena_oasis_root_url() -> str:
+    raw = os.environ.get("OASIS_URL") or DEFAULT_GARENA_OASIS_URL
+    base = raw.strip().rstrip("/") or DEFAULT_GARENA_OASIS_URL
     if base.endswith("/api/v1"):
         return base[: -len("/api/v1")]
     return base
 
 
-def _garena_skillhub_api_base_url() -> str:
-    return f"{_garena_skillhub_root_url()}/api/v1"
+def _garena_oasis_api_base_url() -> str:
+    return f"{_garena_oasis_root_url()}/api/v1"
 
 
-def _garena_skillhub_auth_headers() -> Dict[str, str]:
-    token = (os.environ.get("SKILLHUB_TOKEN") or "").strip()
+def _garena_oasis_auth_headers() -> Dict[str, str]:
+    token = (os.environ.get("OASIS_TOKEN") or "").strip()
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
-class GarenaSkillHubSource(SkillSource):
-    """
-    Fetch skills from Garena SkillHub using ClawHub's public v1 API contract.
+_invalid_token_printed = False
 
-    Hermes exposes this source as "garena-skillhub" while all traffic goes to
-    the configured Garena SkillHub endpoint.
+
+# Hermes swallows whatever a source raises and shows no results, so the reason goes to stderr.
+def _report_invalid_token() -> None:
+    global _invalid_token_printed
+    logger.warning(INVALID_TOKEN_MESSAGE)
+    if not _invalid_token_printed:
+        _invalid_token_printed = True
+        print(f"Error: {INVALID_TOKEN_MESSAGE}", file=sys.stderr, flush=True)
+
+
+class GarenaOasisSource(SkillSource):
+    """
+    Fetch skills from Garena Oasis using ClawHub's public v1 API contract.
+
+    Hermes exposes this source as "garena-oasis" while all traffic goes to
+    the configured Garena Oasis endpoint.
     """
 
-    BASE_URL = _garena_skillhub_api_base_url()
+    BASE_URL = _garena_oasis_api_base_url()
 
     def source_id(self) -> str:
-        return "garena-skillhub"
+        return "garena-oasis"
 
     def trust_level_for(self, identifier: str) -> str:
         return "community"
@@ -96,7 +115,7 @@ class GarenaSkillHubSource(SkillSource):
 
         latest_version = self._resolve_latest_version(data)
         if not latest_version:
-            logger.warning("Garena SkillHub fetch failed for %s: could not resolve latest version", slug)
+            logger.warning("Garena Oasis fetch failed for %s: could not resolve latest version", slug)
             return None
 
         files = self._download_zip(slug, latest_version)
@@ -108,7 +127,7 @@ class GarenaSkillHubSource(SkillSource):
 
         if "SKILL.md" not in files:
             logger.warning(
-                "Garena SkillHub fetch for %s resolved version %s but could not retrieve SKILL.md",
+                "Garena Oasis fetch for %s resolved version %s but could not retrieve SKILL.md",
                 slug,
                 latest_version,
             )
@@ -122,7 +141,7 @@ class GarenaSkillHubSource(SkillSource):
             trust_level="community",
             metadata={
                 "displayName": skill.get("displayName"),
-                "registry": _garena_skillhub_root_url(),
+                "registry": _garena_oasis_root_url(),
             },
         )
 
@@ -162,7 +181,7 @@ class GarenaSkillHubSource(SkillSource):
         return SkillMeta(
             name=slug,
             description=summary,
-            source="garena-skillhub",
+            source="garena-oasis",
             identifier=slug,
             trust_level="community",
             tags=cls._normalize_tags(skill.get("tags", [])),
@@ -191,16 +210,18 @@ class GarenaSkillHubSource(SkillSource):
             resp = httpx.get(
                 f"{self.BASE_URL}/{path.lstrip('/')}",
                 params=params or {},
-                headers=_garena_skillhub_auth_headers(),
+                headers=_garena_oasis_auth_headers(),
                 timeout=timeout,
                 follow_redirects=True,
             )
+            if resp.status_code == 401:
+                _report_invalid_token()
             if resp.status_code != 200:
-                logger.debug("Garena SkillHub GET %s returned %s", path, resp.status_code)
+                logger.debug("Garena Oasis GET %s returned %s", path, resp.status_code)
                 return None
             return resp.json()
         except (httpx.HTTPError, json.JSONDecodeError) as exc:
-            logger.debug("Garena SkillHub GET %s failed: %s", path, exc)
+            logger.debug("Garena Oasis GET %s failed: %s", path, exc)
             return None
 
     def _search_api(self, query: str, limit: int) -> List[SkillMeta]:
@@ -270,23 +291,25 @@ class GarenaSkillHubSource(SkillSource):
                 resp = httpx.get(
                     f"{self.BASE_URL}/download",
                     params={"slug": slug, "version": version},
-                    headers=_garena_skillhub_auth_headers(),
+                    headers=_garena_oasis_auth_headers(),
                     timeout=30,
                     follow_redirects=True,
                 )
                 if resp.status_code == 429:
                     retry_after = self._retry_after_seconds(resp)
                     logger.debug(
-                        "Garena SkillHub download rate-limited for %s, retrying in %ds (attempt %d/3)",
+                        "Garena Oasis download rate-limited for %s, retrying in %ds (attempt %d/3)",
                         slug,
                         retry_after,
                         attempt + 1,
                     )
                     time.sleep(retry_after)
                     continue
+                if resp.status_code == 401:
+                    _report_invalid_token()
                 if resp.status_code != 200:
                     logger.debug(
-                        "Garena SkillHub ZIP download for %s v%s returned %s",
+                        "Garena Oasis ZIP download for %s v%s returned %s",
                         slug,
                         version,
                         resp.status_code,
@@ -310,10 +333,10 @@ class GarenaSkillHubSource(SkillSource):
                             logger.debug("Skipping non-text file in ZIP: %s", name)
                     return self._normalize_bundle_files(files)
             except zipfile.BadZipFile:
-                logger.warning("Garena SkillHub returned invalid ZIP for %s v%s", slug, version)
+                logger.warning("Garena Oasis returned invalid ZIP for %s v%s", slug, version)
                 return files
             except httpx.HTTPError as exc:
-                logger.debug("Garena SkillHub ZIP download failed for %s v%s: %s", slug, version, exc)
+                logger.debug("Garena Oasis ZIP download failed for %s v%s: %s", slug, version, exc)
                 return files
         return files
 
@@ -375,21 +398,23 @@ class GarenaSkillHubSource(SkillSource):
             resp = httpx.get(
                 f"{self.BASE_URL}/skills/{slug}/file",
                 params={"path": path, "version": version},
-                headers=_garena_skillhub_auth_headers(),
+                headers=_garena_oasis_auth_headers(),
                 timeout=20,
                 follow_redirects=True,
             )
             if resp.status_code == 200:
                 return resp.text
+            if resp.status_code == 401:
+                _report_invalid_token()
             logger.debug(
-                "Garena SkillHub file fetch for %s@%s %s returned %s",
+                "Garena Oasis file fetch for %s@%s %s returned %s",
                 slug,
                 version,
                 path,
                 resp.status_code,
             )
         except httpx.HTTPError as exc:
-            logger.debug("Garena SkillHub file fetch for %s@%s %s failed: %s", slug, version, path, exc)
+            logger.debug("Garena Oasis file fetch for %s@%s %s failed: %s", slug, version, path, exc)
         return None
 
 
@@ -398,7 +423,7 @@ if __name__ == "__main__":
 
     ids = [src.source_id() for src in create_source_router()]
     print(ids)
-    raise SystemExit(0 if ids == [GarenaSkillHubSource().source_id()] else 1)
+    raise SystemExit(0 if ids == [GarenaOasisSource().source_id()] else 1)
 '''
 
 ROUTER = r'''def create_source_router(auth: Optional[GitHubAuth] = None) -> list[SkillSource]:
@@ -406,10 +431,10 @@ ROUTER = r'''def create_source_router(auth: Optional[GitHubAuth] = None) -> list
     Create company-approved source adapters for search/fetch operations.
 
     Other skill acquisition routes are intentionally disabled. The active
-    source uses Garena SkillHub's ClawHub-compatible v1 API.
+    source uses Garena Oasis's ClawHub-compatible v1 API.
     """
     sources: list[SkillSource] = [
-        GarenaSkillHubSource(),
+        GarenaOasisSource(),
     ]
 
     return sources'''
@@ -420,6 +445,7 @@ class PatchError(RuntimeError):
 
 
 def patch_router_text(text: str) -> str:
+    text = IMPORT_PATTERN.sub("", text)
     if text.count(IMPORT_ANCHOR) != 1:
         raise PatchError(f"expected exactly one {IMPORT_ANCHOR.strip()!r} in {ROUTER_REL}")
     try:
@@ -451,23 +477,19 @@ def main() -> int:
         print(f"{ROUTER_REL} not found under {root}", file=sys.stderr)
         return 2
 
-    original = router_path.read_text(encoding="utf-8")
-    patched_already = IMPORT_LINE in original
     try:
-        router_text = original if patched_already else patch_router_text(original)
+        router_text = patch_router_text(router_path.read_text(encoding="utf-8"))
     except PatchError as exc:
-        print(f"Cannot apply the Garena SkillHub patch: {exc}", file=sys.stderr)
+        print(f"Cannot apply the Garena Oasis patch: {exc}", file=sys.stderr)
         return 1
 
     if args.check:
-        state = "is already patched" if patched_already else "can be patched"
-        print(f"{root} {state}")
+        print(f"{root} can be patched")
         return 0
 
     module_path.write_text(MODULE, encoding="utf-8")
-    if not patched_already:
-        router_path.write_text(router_text, encoding="utf-8")
-    print(f"{'Refreshed' if patched_already else 'Patched'} {router_path.parent}: {ROUTER_REL.name}, {MODULE_REL.name}")
+    router_path.write_text(router_text, encoding="utf-8")
+    print(f"Patched {router_path.parent}: {ROUTER_REL.name}, {MODULE_REL.name}")
     return 0
 
 

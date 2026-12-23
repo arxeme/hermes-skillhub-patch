@@ -6,7 +6,7 @@ Hermes discovers and installs skills.
 
 The patch is intended for managed environments that need to control where
 Hermes can fetch skills from. After installation, Hermes routes skill discovery
-and installation through the `garena-skillhub` source and removes other skill
+and installation through the `garena-oasis` source and removes other skill
 acquisition routes from the active router.
 
 ## Purpose
@@ -20,29 +20,31 @@ This patch adds `tools/skills_hub_garena.py` and edits
 `tools/skills_hub_search.py` so Hermes uses a restricted source router:
 
 ```text
-garena-skillhub
+garena-oasis
 ```
 
-The source is implemented by `GarenaSkillHubSource`. It talks to
-`skillhub.ingarena.net` using the ClawHub public v1 API contract.
+The source is implemented by `GarenaOasisSource`. It talks to
+`ai.ingarena.net` using the ClawHub public v1 API contract.
 
 ## What Changes
 
 The patch:
 
-- restricts `create_source_router()` to `garena-skillhub`
+- restricts `create_source_router()` to `garena-oasis`
 - disables `official`, `hermes-index`, `skills-sh`, `well-known`, `url`,
   `github`, `clawhub`, `lobehub`, and `browse-sh` as active skill acquisition
   routes
-- adds `GarenaSkillHubSource`
+- adds `GarenaOasisSource`
 - implements search, metadata lookup, version fallback, file fallback, and ZIP
   download against the ClawHub public v1 API contract
-- sends `SKILLHUB_TOKEN` as a bearer token on Garena SkillHub HTTP requests
+- sends `OASIS_TOKEN` as a bearer token on Garena Oasis HTTP requests
+- when Garena Oasis refuses the token, prints once to stderr that the owner
+  must refresh it in Voyager
 
-Default SkillHub URL:
+Default Garena Oasis URL:
 
 ```text
-https://skillhub.ingarena.net
+https://ai.ingarena.net
 ```
 
 ## Supported Protocol
@@ -51,7 +53,7 @@ The patched adapter follows the ClawHub CLI/API contract. The default API base
 is:
 
 ```text
-https://skillhub.ingarena.net/api/v1
+https://ai.ingarena.net/api/v1
 ```
 
 The source uses the endpoints exercised by the ClawHub CLI and API handlers:
@@ -63,7 +65,7 @@ The source uses the endpoints exercised by the ClawHub CLI and API handlers:
 - `GET /api/v1/skills/{slug}/file?path=<path>&version=<version>`
 - `GET /api/v1/download`
 
-`SKILLHUB_TOKEN` is sent as:
+`OASIS_TOKEN` is sent as:
 
 ```text
 Authorization: Bearer <token>
@@ -85,19 +87,19 @@ curl -fsSL https://raw.githubusercontent.com/arxeme/hermes-skillhub-patch/main/i
 Apply the patch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/arxeme/hermes-skillhub-patch/main/install.sh | bash -s -- --hermes-root /path/to/hermes-agent --token 'skh_...'
+curl -fsSL https://raw.githubusercontent.com/arxeme/hermes-skillhub-patch/main/install.sh | bash -s -- --hermes-root /path/to/hermes-agent --token '<token>'
 ```
 
-Use a custom SkillHub URL:
+Use a custom Garena Oasis URL:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/arxeme/hermes-skillhub-patch/main/install.sh | bash -s -- --hermes-root /path/to/hermes-agent --skillhub-url https://skillhub.example.com --token 'skh_...'
+curl -fsSL https://raw.githubusercontent.com/arxeme/hermes-skillhub-patch/main/install.sh | bash -s -- --hermes-root /path/to/hermes-agent --oasis-url https://oasis.example.com --token '<token>'
 ```
 
 Local clone install:
 
 ```bash
-./install.sh --hermes-root /path/to/hermes-agent --token 'skh_...'
+./install.sh --hermes-root /path/to/hermes-agent --token '<token>'
 ```
 
 ## Installer Behavior
@@ -109,11 +111,10 @@ The installer:
   replaces `create_source_router()` there
 - fails without writing when `skills_hub_search.py` lacks the `ClawHubSource`
   import or exactly one top-level `create_source_router()`
-- writes `SKILLHUB_URL` to `~/.hermes/.env`
-- writes `SKILLHUB_TOKEN` to `~/.hermes/.env` when `--token` is supplied
+- writes `OASIS_URL` to `~/.hermes/.env`
+- writes `OASIS_TOKEN` to `~/.hermes/.env` when `--token` is supplied
 
-Running it again on a patched tree rewrites `skills_hub_garena.py` and leaves
-`skills_hub_search.py` as it is.
+Running it again, or over another version of this patch, gives the same result.
 
 When `install.sh` is executed through `curl | bash`, it downloads
 `scripts/apply_patch.py` from the same GitHub repo/ref before applying the
@@ -133,10 +134,10 @@ After patching, ask the installed Hermes which sources its router returns:
 hermes --run-module tools.skills_hub_garena
 ```
 
-It prints `['garena-skillhub']` and exits 0 when the patch is active, and exits
+It prints `['garena-oasis']` and exits 0 when the patch is active, and exits
 non-zero otherwise.
 
-Then validate against the live SkillHub service:
+Then validate against the live Garena Oasis service:
 
 ```bash
 hermes skills search <skill-name>
