@@ -37,9 +37,9 @@ The patch:
 - adds `GarenaOasisSource`
 - implements search, metadata lookup, version fallback, file fallback, and ZIP
   download against the ClawHub public v1 API contract
-- sends `OASIS_TOKEN` as a bearer token on Garena Oasis HTTP requests
+- sends `GARENA_OASIS_TOKEN` as a bearer token on Garena Oasis HTTP requests
 - when Garena Oasis refuses the token, prints once to stderr that the owner
-  must refresh it in Voyager
+  must check the connection in Voyager
 
 Default Garena Oasis URL:
 
@@ -65,7 +65,7 @@ The source uses the endpoints exercised by the ClawHub CLI and API handlers:
 - `GET /api/v1/skills/{slug}/file?path=<path>&version=<version>`
 - `GET /api/v1/download`
 
-`OASIS_TOKEN` is sent as:
+`GARENA_OASIS_TOKEN` is sent as:
 
 ```text
 Authorization: Bearer <token>
@@ -111,8 +111,8 @@ The installer:
   replaces `create_source_router()` there
 - fails without writing when `skills_hub_search.py` lacks the `ClawHubSource`
   import or exactly one top-level `create_source_router()`
-- writes `OASIS_URL` to `~/.hermes/.env`
-- writes `OASIS_TOKEN` to `~/.hermes/.env` when `--token` is supplied
+- writes `GARENA_OASIS_URL` to `~/.hermes/.env`
+- writes `GARENA_OASIS_TOKEN` to `~/.hermes/.env` when `--token` is supplied
 
 Running it again, or over another version of this patch, gives the same result.
 

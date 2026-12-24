@@ -34,13 +34,13 @@ logger = logging.getLogger("tools.skills_hub")
 
 DEFAULT_GARENA_OASIS_URL = "https://ai.ingarena.net"
 INVALID_TOKEN_MESSAGE = (
-    "Garena Oasis refused your owner's token, so a search can miss skills and an install can fail. "
-    "Ask your owner to refresh it in Settings > Connections in Voyager."
+    "Your owner's Garena Oasis connection does not work, so a search can miss skills and an install can fail. "
+    "Ask your owner to check it in Settings > Connections in Voyager."
 )
 
 
 def _garena_oasis_root_url() -> str:
-    raw = os.environ.get("OASIS_URL") or DEFAULT_GARENA_OASIS_URL
+    raw = os.environ.get("GARENA_OASIS_URL") or DEFAULT_GARENA_OASIS_URL
     base = raw.strip().rstrip("/") or DEFAULT_GARENA_OASIS_URL
     if base.endswith("/api/v1"):
         return base[: -len("/api/v1")]
@@ -52,7 +52,7 @@ def _garena_oasis_api_base_url() -> str:
 
 
 def _garena_oasis_auth_headers() -> Dict[str, str]:
-    token = (os.environ.get("OASIS_TOKEN") or "").strip()
+    token = (os.environ.get("GARENA_OASIS_TOKEN") or "").strip()
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 

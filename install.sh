@@ -10,8 +10,8 @@ fi
 
 HERMES_ROOT="${HERMES_ROOT:-}"
 HERMES_HOME="${HERMES_HOME:-${HOME}/.hermes}"
-OASIS_URL_VALUE="${OASIS_URL:-https://ai.ingarena.net}"
-OASIS_TOKEN_VALUE="${OASIS_TOKEN:-}"
+OASIS_URL_VALUE="${GARENA_OASIS_URL:-https://ai.ingarena.net}"
+OASIS_TOKEN_VALUE="${GARENA_OASIS_TOKEN:-}"
 PATCH_REPO="${HERMES_OASIS_PATCH_REPO:-arxeme/hermes-skillhub-patch}"
 PATCH_REF="${HERMES_OASIS_PATCH_REF:-main}"
 PATCH_RAW_BASE="${HERMES_OASIS_PATCH_RAW_BASE:-https://raw.githubusercontent.com/${PATCH_REPO}/${PATCH_REF}}"
@@ -182,14 +182,14 @@ resolve_patcher
 
 if [[ "$CHECK_ONLY" -eq 0 ]]; then
     HERMES_ENV_FILE="${HERMES_HOME}/.env"
-    upsert_env_value "$HERMES_ENV_FILE" "OASIS_URL" "$OASIS_URL_VALUE"
-    upsert_env_value "$HERMES_ENV_FILE" "OASIS_TOKEN" "$OASIS_TOKEN_VALUE"
+    upsert_env_value "$HERMES_ENV_FILE" "GARENA_OASIS_URL" "$OASIS_URL_VALUE"
+    upsert_env_value "$HERMES_ENV_FILE" "GARENA_OASIS_TOKEN" "$OASIS_TOKEN_VALUE"
 
     echo "Updated ${HERMES_ENV_FILE}:"
-    echo "  OASIS_URL=${OASIS_URL_VALUE}"
+    echo "  GARENA_OASIS_URL=${OASIS_URL_VALUE}"
     if [[ -n "$OASIS_TOKEN_VALUE" ]]; then
-        echo "  OASIS_TOKEN=<set>"
+        echo "  GARENA_OASIS_TOKEN=<set>"
     else
-        echo "  OASIS_TOKEN=<unchanged or empty>"
+        echo "  GARENA_OASIS_TOKEN=<unchanged or empty>"
     fi
 fi
